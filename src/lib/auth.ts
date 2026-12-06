@@ -28,7 +28,19 @@ export async function verifyPassword(plain: string, hash: string): Promise<boole
 // ---------- JWT ----------
 
 export async function signSession(payload: AuthUser): Promise<string> {
-  return new SignJWT({ ...payload })
+  // Sanitizar: Mongoose devuelve MongooseArrays y ObjectIds que
+  // structuredClone (usado por jose internamente) no puede serializar.
+  const safePayload = {
+    userId: String(payload.userId),
+    role: String(payload.role),
+    municipality: String(payload.municipality),
+    managedMunicipalities: Array.from(payload.managedMunicipalities ?? []).map(
+      (m) => String(m)
+    ),
+    workshopId: payload.workshopId ? String(payload.workshopId) : null,
+  };
+
+  return new SignJWT(safePayload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_MAX_AGE}s`)

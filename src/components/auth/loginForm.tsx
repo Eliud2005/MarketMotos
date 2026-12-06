@@ -41,7 +41,7 @@ export function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label htmlFor="identifier" className="block text-sm font-medium mb-1">
+        <label htmlFor="identifier" className="block text-sm font-medium mb-1 text-gray-700">
           Email o teléfono
         </label>
         <input
@@ -52,12 +52,12 @@ export function LoginForm() {
           required
           autoComplete="username"
           placeholder="tu@email.com o +52951..."
-          className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+          className="w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 bg-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200"
         />
       </div>
 
       <div>
-        <label htmlFor="password" className="block text-sm font-medium mb-1">
+        <label htmlFor="password" className="block text-sm font-medium mb-1 text-gray-700">
           Contraseña
         </label>
         <input
@@ -67,7 +67,7 @@ export function LoginForm() {
           onChange={(e) => setPassword(e.target.value)}
           required
           autoComplete="current-password"
-          className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+          className="w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 bg-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200"
         />
       </div>
 
@@ -80,7 +80,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-md bg-brand-600 px-4 py-2 text-white font-medium hover:bg-brand-700 disabled:opacity-50"
+        className="w-full rounded-md bg-orange-600 px-4 py-2.5 text-white font-medium hover:bg-orange-700 disabled:opacity-50 transition-colors"
       >
         {loading ? 'Ingresando…' : 'Ingresar'}
       </button>

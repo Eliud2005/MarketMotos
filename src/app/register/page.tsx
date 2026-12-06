@@ -1,6 +1,6 @@
 // src/app/register/page.tsx
 import Link from 'next/link';
-import { RegisterForm } from '@/components/auth/registerForm';
+import { RegisterForm } from '@/components/auth/RegisterForm';
 
 export const metadata = { title: 'Crear cuenta' };
 

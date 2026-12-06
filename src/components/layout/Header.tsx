@@ -18,9 +18,7 @@ export function Header({ session }: { session: AuthUser | null }) {
               >
                 Publicar moto
               </Link>
-              <Link href="/mis-motos" className="hover:text-brand-600">
-                Mis motos
-              </Link>
+            
               <Link href="/perfil" className="hover:text-brand-600">
                 Mi perfil
               </Link>

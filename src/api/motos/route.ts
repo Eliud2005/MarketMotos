@@ -4,6 +4,54 @@ import dbConnect from '@/lib/mongoose';
 import { Moto } from '@/models/Moto';
 import { getSessionFromCookies } from '@/lib/auth';
 
+// GET: lista las motos del usuario autenticado
+export async function GET() {
+  try {
+    const session = await getSessionFromCookies();
+    if (!session) {
+      return NextResponse.json({ ok: false, error: 'No autenticado' }, { status: 401 });
+    }
+
+    await dbConnect();
+
+    const motos = await Moto.find({ sellerId: session.userId })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return NextResponse.json({
+      ok: true,
+      motos: motos.map((m) => ({
+        _id: m._id.toString(),
+        brand: m.brand,
+        model: m.model,
+        year: m.year,
+        price: m.price,
+        mileage: m.mileage,
+        engineCc: m.engineCc,
+        features: m.features ?? [],
+        description: m.description,
+        images: m.images ?? [],
+        municipality: m.municipality,
+        saleStatus: m.saleStatus,
+        soldAt: m.soldAt,
+        verification: {
+          isVerified: m.verification?.isVerified ?? false,
+          badge: m.verification?.badge ?? null,
+          verifiedAt: m.verification?.verifiedAt ?? null,
+        },
+        createdAt: m.createdAt,
+      })),
+    });
+  } catch (error) {
+    console.error('[motos.GET]', error);
+    return NextResponse.json(
+      { ok: false, error: 'Error al obtener las motos' },
+      { status: 500 }
+    );
+  }
+}
+
+// POST: crea una nueva moto
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionFromCookies();
@@ -40,7 +88,10 @@ export async function POST(req: NextRequest) {
       );
     }
     if (body.images.length > 8) {
-      return NextResponse.json({ ok: false, error: 'Máximo 8 fotos' }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: 'Máximo 8 fotos' },
+        { status: 400 }
+      );
     }
 
     await dbConnect();
