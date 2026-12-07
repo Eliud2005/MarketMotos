@@ -4,10 +4,12 @@ import { jwtVerify } from 'jose';
 
 const SESSION_COOKIE = 'mm_session';
 
-const PROTECTED_PREFIXES = ['/perfil', '/publicar', '/mis-motos', '/admin'];
+const PROTECTED_PREFIXES = ['/perfil', '/publicar', '/mis-motos', '/admin', '/mecanico'];
 
 function isProtected(pathname: string): boolean {
-  return PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'));
+  return PROTECTED_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(p + '/')
+  );
 }
 
 async function verify(token: string) {
@@ -50,9 +52,24 @@ export async function middleware(req: NextRequest) {
     }
   }
 
+  // /mecanico/* solo mechanic
+  if (pathname === '/mecanico' || pathname.startsWith('/mecanico/')) {
+    if (payload.role !== 'mechanic') {
+      const url = req.nextUrl.clone();
+      url.pathname = '/';
+      return NextResponse.redirect(url);
+    }
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/perfil/:path*', '/publicar/:path*', '/mis-motos/:path*', '/admin/:path*'],
+  matcher: [
+    '/perfil/:path*',
+    '/publicar/:path*',
+    '/mis-motos/:path*',
+    '/admin/:path*',
+    '/mecanico/:path*',
+  ],
 };

@@ -31,6 +31,7 @@ export default async function PerfilPage() {
   };
 
   const isMechanic = user.role === 'mechanic';
+  const isAdmin = user.role === 'admin' || user.role === 'superadmin';
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 space-y-6">
@@ -66,22 +67,41 @@ export default async function PerfilPage() {
           </div>
         </dl>
 
-        {isMechanic && (
-          <div className="mt-5 pt-5 border-t border-gray-200">
-            <Link
-              href="/mecanico"
-              className="flex items-center justify-between rounded-lg bg-orange-50 border border-orange-200 px-4 py-3 hover:bg-orange-100 transition-colors"
-            >
-              <div>
-                <p className="font-semibold text-sm text-gray-900">
-                  Panel del mecanico
-                </p>
-                <p className="text-xs text-gray-600 mt-0.5">
-                  Verificar motos y ver mi historial
-                </p>
-              </div>
-              <span className="text-orange-600 font-bold text-lg">→</span>
-            </Link>
+        {(isMechanic || isAdmin) && (
+          <div className="mt-5 pt-5 border-t border-gray-200 space-y-2">
+            {isMechanic && (
+              <Link
+                href="/mecanico"
+                className="flex items-center justify-between rounded-lg bg-orange-50 border border-orange-200 px-4 py-3 hover:bg-orange-100 transition-colors"
+              >
+                <div>
+                  <p className="font-semibold text-sm text-gray-900">
+                    Panel del mecanico
+                  </p>
+                  <p className="text-xs text-gray-600 mt-0.5">
+                    Verificar motos y ver mi historial
+                  </p>
+                </div>
+                <span className="text-orange-600 font-bold text-lg">→</span>
+              </Link>
+            )}
+
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="flex items-center justify-between rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 hover:bg-blue-100 transition-colors"
+              >
+                <div>
+                  <p className="font-semibold text-sm text-gray-900">
+                    Panel del administrador
+                  </p>
+                  <p className="text-xs text-gray-600 mt-0.5">
+                    Gestionar talleres, motos y reportes
+                  </p>
+                </div>
+                <span className="text-blue-600 font-bold text-lg">→</span>
+              </Link>
+            )}
           </div>
         )}
       </section>
