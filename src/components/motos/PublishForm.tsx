@@ -16,25 +16,41 @@ const MUNICIPALITIES = [
 
 interface Props {
   defaultMunicipality: string;
+  motoId?: string;
+  defaultValues?: {
+    brand: string;
+    model: string;
+    year: number;
+    plateNumber: string;
+    identificationNumber: string;
+    price: number;
+    mileage: number;
+    engineCc: number;
+    features: string[];
+    description: string;
+    images: string[];
+    municipality: string;
+  };
 }
 
-export function PublishForm({ defaultMunicipality }: Props) {
+export function PublishForm({ defaultMunicipality, motoId, defaultValues }: Props) {
   const router = useRouter();
+  const isEdit = Boolean(motoId);
 
   const [form, setForm] = useState({
-    brand: '',
-    model: '',
-    year: String(new Date().getFullYear() - 1),
-    plateNumber: '',
-    identificationNumber: '',
-    price: '',
-    mileage: '',
-    engineCc: '',
-    featuresInput: '',
-    description: '',
-    municipality: defaultMunicipality || MUNICIPALITIES[0],
+    brand: defaultValues?.brand ?? '',
+    model: defaultValues?.model ?? '',
+    year: String(defaultValues?.year ?? new Date().getFullYear() - 1),
+    plateNumber: defaultValues?.plateNumber ?? '',
+    identificationNumber: defaultValues?.identificationNumber ?? '',
+    price: String(defaultValues?.price ?? ''),
+    mileage: String(defaultValues?.mileage ?? ''),
+    engineCc: String(defaultValues?.engineCc ?? ''),
+    featuresInput: defaultValues?.features?.join(', ') ?? '',
+    description: defaultValues?.description ?? '',
+    municipality: defaultValues?.municipality ?? defaultMunicipality ?? MUNICIPALITIES[0],
   });
-  const [images, setImages] = useState<string[]>([]);
+  const [images, setImages] = useState<string[]>(defaultValues?.images ?? []);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -56,32 +72,37 @@ export function PublishForm({ defaultMunicipality }: Props) {
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const payload = {
+      brand: form.brand,
+      model: form.model,
+      year: Number(form.year),
+      plateNumber: form.plateNumber.toUpperCase(),
+      identificationNumber: form.identificationNumber.toUpperCase(),
+      price: Number(form.price),
+      mileage: Number(form.mileage),
+      engineCc: Number(form.engineCc) || 150,
+      features,
+      description: form.description,
+      images,
+      municipality: form.municipality,
+    };
+
     setLoading(true);
     try {
-      const res = await fetch('/api/motos', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          brand: form.brand,
-          model: form.model,
-          year: Number(form.year),
-          plateNumber: form.plateNumber.toUpperCase(),
-          identificationNumber: form.identificationNumber.toUpperCase(),
-          price: Number(form.price),
-          mileage: Number(form.mileage),
-          engineCc: Number(form.engineCc) || 150,
-          features,
-          description: form.description,
-          images,
-          municipality: form.municipality,
-        }),
-      });
+      const res = await fetch(
+        isEdit ? `/api/motos/${motoId}` : '/api/motos',
+        {
+          method: isEdit ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        setError(data.error || 'Error al publicar la moto');
+        setError(data.error || 'Error al guardar la moto');
         return;
       }
-      router.push(`/motos/${data.moto._id}`);
+      router.push(isEdit ? `/motos/${motoId}` : `/motos/${data.moto._id}`);
       router.refresh();
     } catch {
       setError('Error de conexión. Intenta de nuevo.');
@@ -243,9 +264,13 @@ export function PublishForm({ defaultMunicipality }: Props) {
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-md bg-brand-600 px-4 py-3 text-white font-medium hover:bg-brand-700 disabled:opacity-50"
+        className="w-full rounded-md bg-orange-600 px-4 py-3 text-white font-medium hover:bg-orange-700 disabled:opacity-50 transition-colors"
       >
-        {loading ? 'Publicando…' : 'Publicar moto'}
+        {loading
+          ? 'Guardando…'
+          : isEdit
+            ? 'Guardar cambios'
+            : 'Publicar moto'}
       </button>
 
       <style jsx>{`
@@ -256,11 +281,12 @@ export function PublishForm({ defaultMunicipality }: Props) {
           padding: 0.5rem 0.75rem;
           font-size: 0.875rem;
           background: white;
+          color: #111827;
         }
         .input:focus {
           outline: none;
-          border-color: #2563eb;
-          box-shadow: 0 0 0 1px #2563eb;
+          border-color: #ea580c;
+          box-shadow: 0 0 0 2px #fed7aa;
         }
       `}</style>
     </form>
@@ -278,7 +304,7 @@ function Field({
 }) {
   return (
     <div>
-      <label className="block text-sm font-medium mb-1">
+      <label className="block text-sm font-medium mb-1 text-gray-700">
         {label}
         {required && <span className="text-red-500 ml-0.5">*</span>}
       </label>

@@ -30,6 +30,8 @@ export default async function PerfilPage() {
     paused: motos.filter((m) => m.saleStatus === 'paused').length,
   };
 
+  const isMechanic = user.role === 'mechanic';
+
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 space-y-6">
       <section className="rounded-lg border border-gray-200 bg-white p-6">
@@ -63,6 +65,25 @@ export default async function PerfilPage() {
             </dd>
           </div>
         </dl>
+
+        {isMechanic && (
+          <div className="mt-5 pt-5 border-t border-gray-200">
+            <Link
+              href="/mecanico"
+              className="flex items-center justify-between rounded-lg bg-orange-50 border border-orange-200 px-4 py-3 hover:bg-orange-100 transition-colors"
+            >
+              <div>
+                <p className="font-semibold text-sm text-gray-900">
+                  Panel del mecanico
+                </p>
+                <p className="text-xs text-gray-600 mt-0.5">
+                  Verificar motos y ver mi historial
+                </p>
+              </div>
+              <span className="text-orange-600 font-bold text-lg">→</span>
+            </Link>
+          </div>
+        )}
       </section>
 
       <section>

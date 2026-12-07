@@ -1,9 +1,16 @@
 // src/models/Workshop.ts
-import { Schema, model, models, type Model, Types } from 'mongoose';
+import {
+  Schema,
+  model,
+  models,
+  type Model,
+  type HydratedDocument,
+  Types,
+} from 'mongoose';
 
 export interface IGeoPoint {
   type: 'Point';
-  coordinates: [number, number]; // [longitud, latitud]
+  coordinates: [number, number];
 }
 
 export interface IWorkshop {
@@ -15,6 +22,7 @@ export interface IWorkshop {
   whatsapp: string;
   location: IGeoPoint;
   services: string[];
+  horario: string; // ← NUEVO
   isVerified: boolean;
   addedByAdminId: Types.ObjectId;
   isActive: boolean;
@@ -24,23 +32,19 @@ export interface IWorkshop {
 
 const GeoPointSchema = new Schema<IGeoPoint>(
   {
-    type: {
-      type: String,
-      enum: ['Point'],
-      default: 'Point',
-      required: true,
-    },
+    type: { type: String, enum: ['Point'], default: 'Point', required: true },
     coordinates: {
       type: [Number],
       required: true,
       validate: {
-        validator: (v: number[]) =>
-          Array.isArray(v) &&
-          v.length === 2 &&
-          v[0] >= -180 &&
-          v[0] <= 180 && // longitud
-          v[1] >= -90 &&
-          v[1] <= 90, // latitud
+        validator: (v: unknown): boolean => {
+          if (!Array.isArray(v) || v.length !== 2) return false;
+          const [lng, lat] = v;
+          return (
+            typeof lng === 'number' && typeof lat === 'number' &&
+            lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90
+          );
+        },
         message: 'coordinates debe ser [longitud, latitud]',
       },
     },
@@ -80,14 +84,18 @@ const WorkshopSchema = new Schema<IWorkshop>(
       trim: true,
       match: [/^\+52\d{10}$/, 'WhatsApp E.164 (+52XXXXXXXXXX)'],
     },
-    location: {
-      type: GeoPointSchema,
-      required: true,
-    },
+    location: { type: GeoPointSchema, required: true },
     services: {
       type: [String],
       default: [],
       validate: [(v: string[]) => v.length <= 20, 'Máximo 20 servicios'],
+    },
+    horario: {
+      type: String,
+      required: [true, 'El horario es obligatorio'],
+      trim: true,
+      maxlength: [200, 'Máximo 200 caracteres'],
+      default: 'Lun-Sab 9:00-18:00', // ← NUEVO con default
     },
     isVerified: { type: Boolean, default: false },
     addedByAdminId: {
@@ -104,11 +112,31 @@ const WorkshopSchema = new Schema<IWorkshop>(
   }
 );
 
-// Índices
 WorkshopSchema.index({ location: '2dsphere' });
 WorkshopSchema.index({ isVerified: 1, isActive: 1 });
 WorkshopSchema.index({ municipality: 1, isActive: 1 });
 WorkshopSchema.index({ addedByAdminId: 1 });
+
+// Hook de compatibilidad: acepta { lat, lng } y lo convierte a GeoJSON
+WorkshopSchema.pre(
+  'validate',
+  async function (this: HydratedDocument<IWorkshop>) {
+    const loc = this.location as unknown as {
+      lat?: number;
+      lng?: number;
+      type?: string;
+      coordinates?: [number, number];
+    };
+    if (
+      loc &&
+      typeof loc.lat === 'number' &&
+      typeof loc.lng === 'number' &&
+      !loc.coordinates
+    ) {
+      this.location = { type: 'Point', coordinates: [loc.lng, loc.lat] };
+    }
+  }
+);
 
 export const Workshop: Model<IWorkshop> =
   (models.Workshop as Model<IWorkshop>) ||
