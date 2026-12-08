@@ -77,11 +77,15 @@ export function RegisterForm() {
     }
   }
 
+  const inputClass =
+    'w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 bg-white placeholder:text-gray-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200';
+  const labelClass = 'block text-sm font-medium mb-1 text-gray-700';
+
   return (
     <form onSubmit={onSubmit} className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="firstName" className="block text-sm font-medium mb-1">
+          <label htmlFor="firstName" className={labelClass}>
             Nombre
           </label>
           <input
@@ -91,11 +95,11 @@ export function RegisterForm() {
             onChange={(e) => update('firstName', e.target.value)}
             required
             autoComplete="given-name"
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={inputClass}
           />
         </div>
         <div>
-          <label htmlFor="lastName" className="block text-sm font-medium mb-1">
+          <label htmlFor="lastName" className={labelClass}>
             Apellido
           </label>
           <input
@@ -105,13 +109,13 @@ export function RegisterForm() {
             onChange={(e) => update('lastName', e.target.value)}
             required
             autoComplete="family-name"
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={inputClass}
           />
         </div>
       </div>
 
       <div>
-        <label htmlFor="email" className="block text-sm font-medium mb-1">
+        <label htmlFor="email" className={labelClass}>
           Email
         </label>
         <input
@@ -121,12 +125,12 @@ export function RegisterForm() {
           onChange={(e) => update('email', e.target.value)}
           required
           autoComplete="email"
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+          className={inputClass}
         />
       </div>
 
       <div>
-        <label htmlFor="phone" className="block text-sm font-medium mb-1">
+        <label htmlFor="phone" className={labelClass}>
           Teléfono (con +52)
         </label>
         <input
@@ -137,12 +141,12 @@ export function RegisterForm() {
           required
           autoComplete="tel"
           placeholder="+529511234567"
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+          className={inputClass}
         />
       </div>
 
       <div>
-        <label htmlFor="municipality" className="block text-sm font-medium mb-1">
+        <label htmlFor="municipality" className={labelClass}>
           Municipio
         </label>
         <select
@@ -150,7 +154,7 @@ export function RegisterForm() {
           value={form.municipality}
           onChange={(e) => update('municipality', e.target.value)}
           required
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-white"
+          className={inputClass}
         >
           {MUNICIPALITIES.map((m) => (
             <option key={m} value={m}>
@@ -161,7 +165,7 @@ export function RegisterForm() {
       </div>
 
       <div>
-        <label htmlFor="password" className="block text-sm font-medium mb-1">
+        <label htmlFor="password" className={labelClass}>
           Contraseña
         </label>
         <input
@@ -172,12 +176,12 @@ export function RegisterForm() {
           required
           minLength={8}
           autoComplete="new-password"
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+          className={inputClass}
         />
       </div>
 
       <div>
-        <label htmlFor="confirmPassword" className="block text-sm font-medium mb-1">
+        <label htmlFor="confirmPassword" className={labelClass}>
           Confirmar contraseña
         </label>
         <input
@@ -188,7 +192,7 @@ export function RegisterForm() {
           required
           minLength={8}
           autoComplete="new-password"
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+          className={inputClass}
         />
       </div>
 
@@ -201,7 +205,7 @@ export function RegisterForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-md bg-brand-600 px-4 py-2 text-white font-medium hover:bg-brand-700 disabled:opacity-50"
+        className="w-full rounded-md bg-orange-600 px-4 py-2.5 text-white font-medium hover:bg-orange-700 disabled:opacity-50 transition-colors"
       >
         {loading ? 'Creando cuenta…' : 'Crear cuenta'}
       </button>

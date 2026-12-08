@@ -18,9 +18,8 @@ export default async function AdminPage() {
 
   await dbConnect();
 
-  // Filtro por municipios: superadmin ve todo, admin solo sus municipios
-  const scope =
-    session.role === 'superadmin' ? null : session.managedMunicipalities;
+  const isSuperAdmin = session.role === 'superadmin';
+  const scope = isSuperAdmin ? null : session.managedMunicipalities;
   const municipalityFilter = scope ? { municipality: { $in: scope } } : {};
 
   const [talleres, talleresVerificados, motos, usuarios, reportesAbiertos] =
@@ -33,6 +32,47 @@ export default async function AdminPage() {
       ),
       Report.countDocuments({ ...municipalityFilter, status: 'open' }),
     ]);
+
+  // Stats por municipio (solo para superadmin)
+  let municipiosStats: Array<{
+    municipality: string;
+    talleres: number;
+    talleresVerificados: number;
+    motos: number;
+    usuarios: number;
+  }> = [];
+
+  if (isSuperAdmin) {
+    const [talleresPorMuni, motosPorMuni, usuariosPorMuni] = await Promise.all([
+      Workshop.aggregate([
+        { $group: { _id: '$municipality', total: { $sum: 1 }, verificados: { $sum: { $cond: ['$isVerified', 1, 0] } } } },
+      ]),
+      Moto.aggregate([{ $group: { _id: '$municipality', total: { $sum: 1 } } }]),
+      User.aggregate([
+        { $match: { isActive: true } },
+        { $group: { _id: '$municipality', total: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const allMunicipalities = new Set<string>();
+    talleresPorMuni.forEach((m) => m._id && allMunicipalities.add(m._id));
+    motosPorMuni.forEach((m) => m._id && allMunicipalities.add(m._id));
+    usuariosPorMuni.forEach((m) => m._id && allMunicipalities.add(m._id));
+
+    const talleresMap = new Map(talleresPorMuni.map((m) => [m._id, m]));
+    const motosMap = new Map(motosPorMuni.map((m) => [m._id, m]));
+    const usuariosMap = new Map(usuariosPorMuni.map((m) => [m._id, m]));
+
+    municipiosStats = Array.from(allMunicipalities)
+      .map((municipality) => ({
+        municipality,
+        talleres: (talleresMap.get(municipality)?.total as number) ?? 0,
+        talleresVerificados: (talleresMap.get(municipality)?.verificados as number) ?? 0,
+        motos: (motosMap.get(municipality)?.total as number) ?? 0,
+        usuarios: (usuariosMap.get(municipality)?.total as number) ?? 0,
+      }))
+      .sort((a, b) => b.motos + b.talleres - (a.motos + a.talleres));
+  }
 
   const cards = [
     {
@@ -78,8 +118,8 @@ export default async function AdminPage() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Panel del administrador</h1>
         <p className="text-sm text-gray-500 mt-1">
-          {session.role === 'superadmin'
-            ? 'Acceso global a todos los municipios'
+          {isSuperAdmin
+            ? `Acceso global · ${municipiosStats.length} municipio${municipiosStats.length === 1 ? '' : 's'} con actividad`
             : `Administrando: ${session.managedMunicipalities.join(', ')}`}
         </p>
       </div>
@@ -97,6 +137,57 @@ export default async function AdminPage() {
           </Link>
         ))}
       </div>
+
+      {/* Municipios (solo superadmin) */}
+      {isSuperAdmin && municipiosStats.length > 0 && (
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">Municipios</h2>
+              <p className="text-xs text-gray-500">
+                Actividad por municipio en toda la plataforma
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {municipiosStats.map((m) => (
+              <Link
+                key={m.municipality}
+                href={`/admin/municipios/${encodeURIComponent(m.municipality)}`}
+                className="group rounded-xl border border-gray-200 bg-white p-4 hover:shadow-lg hover:border-blue-200 transition-all"
+              >
+                <div className="flex items-start justify-between gap-2 mb-3">
+                  <h3 className="font-semibold text-sm text-gray-900 group-hover:text-blue-600 transition-colors">
+                    {m.municipality}
+                  </h3>
+                  <span className="text-blue-600 font-bold text-sm">→</span>
+                </div>
+
+                <dl className="grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <dt className="text-gray-500">Talleres</dt>
+                    <dd className="font-bold text-gray-900 text-lg">{m.talleres}</dd>
+                    {m.talleresVerificados > 0 && (
+                      <dd className="text-green-600 text-xs">
+                        {m.talleresVerificados} ✓
+                      </dd>
+                    )}
+                  </div>
+                  <div>
+                    <dt className="text-gray-500">Motos</dt>
+                    <dd className="font-bold text-gray-900 text-lg">{m.motos}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-gray-500">Usuarios</dt>
+                    <dd className="font-bold text-gray-900 text-lg">{m.usuarios}</dd>
+                  </div>
+                </dl>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section>
         <h2 className="text-lg font-bold text-gray-900 mb-3">Acciones rapidas</h2>
