@@ -245,17 +245,7 @@ export default async function MotoDetailPage({
                       priceFormatted={priceFormatted}
                     />
 
-                    <p className="text-center text-xs text-gray-500">
-                      ¿Solo tienes una pregunta?{' '}
-                      <a
-                        href={buildWhatsAppLink(sellerContact.phone, title)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#1B2A4A] hover:underline font-medium"
-                      >
-                        Contactar por WhatsApp
-                      </a>
-                    </p>
+                   
                   </>
                 )}
               </div>

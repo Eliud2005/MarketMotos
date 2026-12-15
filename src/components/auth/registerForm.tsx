@@ -14,7 +14,11 @@ const MUNICIPALITIES = [
   'Otra',
 ];
 
-export function RegisterForm() {
+type Props = {
+  onSuccess?: () => void;
+};
+
+export function RegisterForm({ onSuccess }: Props) {
   const router = useRouter();
 
   const [form, setForm] = useState({
@@ -75,8 +79,14 @@ export function RegisterForm() {
         setError(data.error || 'Error al crear la cuenta');
         return;
       }
-      router.push('/perfil');
-      router.refresh();
+
+      // Si hay onSuccess, que la página decida (abrir modal, redirigir, etc.)
+      if (onSuccess) {
+        onSuccess();
+      } else {
+        router.push('/perfil');
+        router.refresh();
+      }
     } catch {
       setError('Error de conexión. Intenta de nuevo.');
     } finally {
@@ -85,7 +95,7 @@ export function RegisterForm() {
   }
 
   const inputClass =
-    'w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 bg-white placeholder:text-gray-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200';
+    'w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 bg-white placeholder:text-gray-400 focus:border-[#1B2A4A] focus:outline-none focus:ring-2 focus:ring-[#C9D3E3]';
   const labelClass = 'block text-sm font-medium mb-1 text-gray-700';
 
   return (
@@ -203,14 +213,13 @@ export function RegisterForm() {
         />
       </div>
 
-      {/* Checkbox de aceptación de Términos y Privacidad */}
       <label className="flex items-start gap-2 text-xs text-gray-700 cursor-pointer pt-1">
         <input
           type="checkbox"
           checked={acceptedTerms}
           onChange={(e) => setAcceptedTerms(e.target.checked)}
           required
-          className="mt-0.5 h-4 w-4 rounded border-gray-300 text-orange-600 focus:ring-orange-500 flex-shrink-0"
+          className="mt-0.5 h-4 w-4 rounded border-gray-300 text-[#1B2A4A] focus:ring-[#1B2A4A] flex-shrink-0"
         />
         <span>
           Acepto los{' '}
@@ -218,7 +227,7 @@ export function RegisterForm() {
             href="/terminos"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-orange-600 hover:underline font-medium"
+            className="text-[#1B2A4A] hover:underline font-medium"
           >
             Términos y Condiciones
           </Link>{' '}
@@ -227,7 +236,7 @@ export function RegisterForm() {
             href="/privacidad"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-orange-600 hover:underline font-medium"
+            className="text-[#1B2A4A] hover:underline font-medium"
           >
             Aviso de Privacidad
           </Link>
@@ -244,7 +253,7 @@ export function RegisterForm() {
       <button
         type="submit"
         disabled={loading || !acceptedTerms}
-        className="w-full rounded-md bg-orange-600 px-4 py-2.5 text-white font-medium hover:bg-orange-700 disabled:opacity-50 transition-colors"
+        className="w-full rounded-md bg-[#1B2A4A] px-4 py-2.5 text-white font-medium hover:bg-[#24365C] disabled:opacity-50 transition-colors"
       >
         {loading ? 'Creando cuenta…' : 'Crear cuenta'}
       </button>

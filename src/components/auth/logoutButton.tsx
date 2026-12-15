@@ -17,9 +17,10 @@ export function LogoutButton() {
 
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={loading}
-      className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
+      className="rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
     >
       {loading ? 'Saliendo…' : 'Cerrar sesión'}
     </button>

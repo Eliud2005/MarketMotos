@@ -15,8 +15,8 @@ export function Footer() {
               MarketMotos
             </Link>
             <p className="mt-1.5 text-xs text-gray-400 leading-snug">
-              Compraventa segura de motos seminuevas en Ocotlán de Morelos y
-              alrededores. Sin comisiones, sin retención de dinero.
+            Compraventa segura de motos usadas en Ocotlán de Morelos y
+alrededores. Sin comisiones, sin retención de dinero.
             </p>
           </div>
 

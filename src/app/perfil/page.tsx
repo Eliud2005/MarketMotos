@@ -59,12 +59,17 @@ export default async function PerfilPage() {
             <dt className="text-gray-500 text-xs">Municipio</dt>
             <dd className="text-gray-900">{user.municipality}</dd>
           </div>
-          <div>
+         
+         {/* 
+         
+         <div>
             <dt className="text-gray-500 text-xs">Rol</dt>
             <dd className="uppercase text-xs font-mono text-orange-600">
               {user.role}
             </dd>
           </div>
+         
+         */} 
         </dl>
 
         {(isMechanic || isAdmin) && (
@@ -114,12 +119,7 @@ export default async function PerfilPage() {
               {stats.total} en total - {stats.available} publicadas - {stats.paused} pausadas - {stats.sold} vendidas
             </p>
           </div>
-          <Link
-            href="/publicar"
-            className="rounded-md bg-orange-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-orange-700 transition-colors"
-          >
-            + Publicar
-          </Link>
+        
         </div>
 
         {motos.length === 0 ? (
@@ -127,12 +127,7 @@ export default async function PerfilPage() {
             <p className="text-sm text-gray-500 mb-3">
               Aun no has publicado ninguna moto.
             </p>
-            <Link
-              href="/publicar"
-              className="inline-block rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 transition-colors"
-            >
-              Publicar mi primera moto
-            </Link>
+          
           </div>
         ) : (
           <div className="space-y-3">
