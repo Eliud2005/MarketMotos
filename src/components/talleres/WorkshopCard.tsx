@@ -8,7 +8,6 @@ interface WorkshopCardProps {
     municipality: string;
     address: string;
     services: string[];
-    isVerified: boolean;
     location: { type: 'Point'; coordinates: [number, number] };
   };
 }
@@ -24,11 +23,6 @@ export function WorkshopCard({ workshop }: WorkshopCardProps) {
     >
       <div className="relative h-32 bg-gradient-to-br from-orange-100 to-orange-50 flex items-center justify-center">
         <span className="text-4xl" aria-hidden>🔧</span>
-        {workshop.isVerified && (
-          <span className="absolute top-2 left-2 rounded-full bg-green-600 text-white text-xs font-semibold px-2.5 py-1 shadow">
-            ✓ Verificado
-          </span>
-        )}
       </div>
       <div className="p-4">
         <h3 className="font-semibold text-sm text-gray-900 truncate group-hover:text-orange-600 transition-colors">

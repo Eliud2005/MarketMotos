@@ -22,58 +22,140 @@ export default async function AdminPage() {
   const scope = isSuperAdmin ? null : session.managedMunicipalities;
   const municipalityFilter = scope ? { municipality: { $in: scope } } : {};
 
-  const [talleres, talleresVerificados, motos, usuarios, reportesAbiertos] =
-    await Promise.all([
-      Workshop.countDocuments({ ...municipalityFilter }),
-      Workshop.countDocuments({ ...municipalityFilter, isVerified: true }),
-      Moto.countDocuments({ ...municipalityFilter }),
-      User.countDocuments(
-        scope ? { municipality: { $in: scope }, isActive: true } : { isActive: true }
-      ),
-      Report.countDocuments({ ...municipalityFilter, status: 'open' }),
-    ]);
+  // ============================================================
+  // MÉTRICAS GLOBALES
+  // ============================================================
+  const [
+    talleres,
+    talleresVerificados,
+    motos,
+    motosDisponibles,
+    motosVendidas,
+    motosVerificadas,
+    usuarios,
+    usuariosNuevosMes,
+    reportesAbiertos,
+    reportesUrgentes,
+    verificacionesMes,
+  ] = await Promise.all([
+    Workshop.countDocuments({ ...municipalityFilter }),
+    Workshop.countDocuments({ ...municipalityFilter, isVerified: true }),
+    Moto.countDocuments({ ...municipalityFilter }),
+    Moto.countDocuments({ ...municipalityFilter, saleStatus: 'available' }),
+    Moto.countDocuments({ ...municipalityFilter, saleStatus: 'sold' }),
+    Moto.countDocuments({ ...municipalityFilter, 'verification.isVerified': true }),
+    User.countDocuments(
+      scope ? { municipality: { $in: scope }, isActive: true } : { isActive: true }
+    ),
+    User.countDocuments({
+      ...(scope ? { municipality: { $in: scope } } : {}),
+      isActive: true,
+      createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
+    }),
+    Report.countDocuments({ ...municipalityFilter, status: 'open' }),
+    Report.countDocuments({
+      ...municipalityFilter,
+      status: 'open',
+      priority: { $in: ['high', 'urgent'] },
+    }),
+    Moto.countDocuments({
+      ...(scope ? { municipality: { $in: scope } } : {}),
+      'verification.verifiedAt': { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
+    }),
+  ]);
 
-  // Stats por municipio (solo para superadmin)
+  // ============================================================
+  // STATS POR MUNICIPIO (solo superadmin)
+  // ============================================================
   let municipiosStats: Array<{
     municipality: string;
     talleres: number;
     talleresVerificados: number;
     motos: number;
+    motosDisponibles: number;
     usuarios: number;
+    reportes: number;
+    tasaVerificacion: number;
   }> = [];
 
   if (isSuperAdmin) {
-    const [talleresPorMuni, motosPorMuni, usuariosPorMuni] = await Promise.all([
-      Workshop.aggregate([
-        { $group: { _id: '$municipality', total: { $sum: 1 }, verificados: { $sum: { $cond: ['$isVerified', 1, 0] } } } },
-      ]),
-      Moto.aggregate([{ $group: { _id: '$municipality', total: { $sum: 1 } } }]),
-      User.aggregate([
-        { $match: { isActive: true } },
-        { $group: { _id: '$municipality', total: { $sum: 1 } } },
-      ]),
-    ]);
+    const [talleresPorMuni, motosPorMuni, usuariosPorMuni, reportesPorMuni] =
+      await Promise.all([
+        Workshop.aggregate([
+          {
+            $group: {
+              _id: '$municipality',
+              total: { $sum: 1 },
+              verificados: { $sum: { $cond: ['$isVerified', 1, 0] } },
+            },
+          },
+        ]),
+        Moto.aggregate([
+          {
+            $group: {
+              _id: '$municipality',
+              total: { $sum: 1 },
+              disponibles: {
+                $sum: { $cond: [{ $eq: ['$saleStatus', 'available'] }, 1, 0] },
+              },
+              verificadas: {
+                $sum: { $cond: ['$verification.isVerified', 1, 0] },
+              },
+            },
+          },
+        ]),
+        User.aggregate([
+          { $match: { isActive: true } },
+          { $group: { _id: '$municipality', total: { $sum: 1 } } },
+        ]),
+        Report.aggregate([
+          { $match: { status: 'open' } },
+          { $group: { _id: '$municipality', total: { $sum: 1 } } },
+        ]),
+      ]);
 
     const allMunicipalities = new Set<string>();
     talleresPorMuni.forEach((m) => m._id && allMunicipalities.add(m._id));
     motosPorMuni.forEach((m) => m._id && allMunicipalities.add(m._id));
     usuariosPorMuni.forEach((m) => m._id && allMunicipalities.add(m._id));
+    reportesPorMuni.forEach((m) => m._id && allMunicipalities.add(m._id));
 
     const talleresMap = new Map(talleresPorMuni.map((m) => [m._id, m]));
     const motosMap = new Map(motosPorMuni.map((m) => [m._id, m]));
     const usuariosMap = new Map(usuariosPorMuni.map((m) => [m._id, m]));
+    const reportesMap = new Map(reportesPorMuni.map((m) => [m._id, m]));
 
     municipiosStats = Array.from(allMunicipalities)
-      .map((municipality) => ({
-        municipality,
-        talleres: (talleresMap.get(municipality)?.total as number) ?? 0,
-        talleresVerificados: (talleresMap.get(municipality)?.verificados as number) ?? 0,
-        motos: (motosMap.get(municipality)?.total as number) ?? 0,
-        usuarios: (usuariosMap.get(municipality)?.total as number) ?? 0,
-      }))
+      .map((municipality) => {
+        const motosTotal = (motosMap.get(municipality)?.total as number) ?? 0;
+        const motosVerif = (motosMap.get(municipality)?.verificadas as number) ?? 0;
+        return {
+          municipality,
+          talleres: (talleresMap.get(municipality)?.total as number) ?? 0,
+          talleresVerificados:
+            (talleresMap.get(municipality)?.verificados as number) ?? 0,
+          motos: motosTotal,
+          motosDisponibles:
+            (motosMap.get(municipality)?.disponibles as number) ?? 0,
+          usuarios: (usuariosMap.get(municipality)?.total as number) ?? 0,
+          reportes: (reportesMap.get(municipality)?.total as number) ?? 0,
+          tasaVerificacion:
+            motosTotal > 0 ? Math.round((motosVerif / motosTotal) * 100) : 0,
+        };
+      })
       .sort((a, b) => b.motos + b.talleres - (a.motos + a.talleres));
   }
 
+  // ============================================================
+  // TASAS GLOBALES
+  // ============================================================
+  const tasaVerificacion =
+    motos > 0 ? Math.round((motosVerificadas / motos) * 100) : 0;
+  const tasaVenta = motos > 0 ? Math.round((motosVendidas / motos) * 100) : 0;
+
+  // ============================================================
+  // TARJETAS PRINCIPALES
+  // ============================================================
   const cards = [
     {
       href: '/admin/talleres',
@@ -81,27 +163,36 @@ export default async function AdminPage() {
       value: talleres,
       sub: `${talleresVerificados} verificados`,
       color: 'orange',
+      icon: '🔧',
     },
     {
       href: '/admin/motos',
       title: 'Motos',
       value: motos,
-      sub: 'En el catalogo',
+      sub: `${motosDisponibles} disponibles · ${motosVendidas} vendidas`,
       color: 'blue',
+      icon: '🏍️',
     },
     {
       href: '/admin/usuarios',
       title: 'Usuarios',
       value: usuarios,
-      sub: 'Activos',
+      sub: `+${usuariosNuevosMes} este mes`,
       color: 'green',
+      icon: '👥',
     },
     {
       href: '/admin/reportes',
       title: 'Reportes',
       value: reportesAbiertos,
-      sub: reportesAbiertos === 0 ? 'Sin pendientes' : 'Requieren atencion',
+      sub:
+        reportesAbiertos === 0
+          ? 'Sin pendientes'
+          : reportesUrgentes > 0
+            ? `${reportesUrgentes} urgentes`
+            : 'Requieren atencion',
       color: reportesAbiertos > 0 ? 'red' : 'gray',
+      icon: '🚨',
     },
   ];
 
@@ -113,17 +204,69 @@ export default async function AdminPage() {
     gray: 'border-gray-200 bg-gray-50 text-gray-700',
   };
 
+  // ============================================================
+  // MÉTRICAS SECUNDARIAS
+  // ============================================================
+  const metrics = [
+    {
+      label: 'Tasa de verificacion',
+      value: `${tasaVerificacion}%`,
+      sub: `${motosVerificadas} de ${motos} motos`,
+      progress: tasaVerificacion,
+      color: 'green',
+    },
+    {
+      label: 'Tasa de venta',
+      value: `${tasaVenta}%`,
+      sub: `${motosVendidas} de ${motos} motos`,
+      progress: tasaVenta,
+      color: 'blue',
+    },
+    {
+      label: 'Verificaciones este mes',
+      value: verificacionesMes,
+      sub: 'Ultimos 30 dias',
+      progress: null,
+      color: 'orange',
+    },
+  ];
+
+  const progressColor: Record<string, string> = {
+    green: 'bg-green-500',
+    blue: 'bg-blue-500',
+    orange: 'bg-orange-500',
+  };
+
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Panel del administrador</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          {isSuperAdmin
-            ? `Acceso global · ${municipiosStats.length} municipio${municipiosStats.length === 1 ? '' : 's'} con actividad`
-            : `Administrando: ${session.managedMunicipalities.join(', ')}`}
-        </p>
+    <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-gray-900">
+              Panel del administrador
+            </h1>
+            {isSuperAdmin && (
+              <span className="rounded-full bg-purple-100 text-purple-800 text-xs font-semibold px-2.5 py-1">
+                SUPERADMIN
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-gray-500 mt-1">
+            {isSuperAdmin
+              ? `Acceso global · ${municipiosStats.length} municipio${municipiosStats.length === 1 ? '' : 's'} con actividad`
+              : `Administrando: ${session.managedMunicipalities.join(', ')}`}
+          </p>
+        </div>
+        <Link
+          href="/"
+          className="text-sm text-orange-600 hover:underline font-medium self-start sm:self-center"
+        >
+          Ver catalogo publico →
+        </Link>
       </div>
 
+      {/* Cards principales */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {cards.map((c) => (
           <Link
@@ -131,10 +274,41 @@ export default async function AdminPage() {
             href={c.href}
             className={`rounded-lg border p-4 hover:shadow-md transition-shadow ${colorClass[c.color]}`}
           >
-            <p className="text-xs font-semibold uppercase opacity-80">{c.title}</p>
+            <div className="flex items-start justify-between">
+              <p className="text-xs font-semibold uppercase opacity-80">
+                {c.title}
+              </p>
+              <span className="text-xl opacity-70" aria-hidden>
+                {c.icon}
+              </span>
+            </div>
             <p className="text-3xl font-bold mt-1">{c.value}</p>
-            <p className="text-xs mt-0.5 opacity-80">{c.sub}</p>
+            <p className="text-xs mt-0.5 opacity-80 truncate">{c.sub}</p>
           </Link>
+        ))}
+      </div>
+
+      {/* Metricas secundarias */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {metrics.map((m) => (
+          <div
+            key={m.label}
+            className="rounded-lg border border-gray-200 bg-white p-4"
+          >
+            <p className="text-xs font-semibold text-gray-500 uppercase">
+              {m.label}
+            </p>
+            <p className="text-2xl font-bold text-gray-900 mt-1">{m.value}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{m.sub}</p>
+            {m.progress !== null && (
+              <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                <div
+                  className={`h-full ${progressColor[m.color]}`}
+                  style={{ width: `${m.progress}%` }}
+                />
+              </div>
+            )}
+          </div>
         ))}
       </div>
 
@@ -167,7 +341,9 @@ export default async function AdminPage() {
                 <dl className="grid grid-cols-3 gap-2 text-xs">
                   <div>
                     <dt className="text-gray-500">Talleres</dt>
-                    <dd className="font-bold text-gray-900 text-lg">{m.talleres}</dd>
+                    <dd className="font-bold text-gray-900 text-lg">
+                      {m.talleres}
+                    </dd>
                     {m.talleresVerificados > 0 && (
                       <dd className="text-green-600 text-xs">
                         {m.talleresVerificados} ✓
@@ -177,18 +353,47 @@ export default async function AdminPage() {
                   <div>
                     <dt className="text-gray-500">Motos</dt>
                     <dd className="font-bold text-gray-900 text-lg">{m.motos}</dd>
+                    <dd className="text-xs text-gray-500">
+                      {m.motosDisponibles} disp.
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-gray-500">Usuarios</dt>
-                    <dd className="font-bold text-gray-900 text-lg">{m.usuarios}</dd>
+                    <dd className="font-bold text-gray-900 text-lg">
+                      {m.usuarios}
+                    </dd>
+                    {m.reportes > 0 && (
+                      <dd className="text-red-600 text-xs">
+                        {m.reportes} reporte{m.reportes === 1 ? '' : 's'}
+                      </dd>
+                    )}
                   </div>
                 </dl>
+
+                {/* Barra de tasa de verificacion */}
+                {m.motos > 0 && (
+                  <div className="mt-3 pt-3 border-t border-gray-100">
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="text-gray-500">Verificadas</span>
+                      <span className="font-semibold text-gray-700">
+                        {m.tasaVerificacion}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                      <div
+                        className="h-full bg-green-500"
+                        style={{ width: `${m.tasaVerificacion}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
               </Link>
             ))}
           </div>
         </section>
       )}
 
+      {/* Acciones rapidas */}
       <section>
         <h2 className="text-lg font-bold text-gray-900 mb-3">Acciones rapidas</h2>
         <div className="flex flex-wrap gap-2">
@@ -203,6 +408,18 @@ export default async function AdminPage() {
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
             Gestionar talleres
+          </Link>
+          <Link
+            href="/admin/motos"
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Ver motos
+          </Link>
+          <Link
+            href="/admin/usuarios"
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Ver usuarios
           </Link>
         </div>
       </section>

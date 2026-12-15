@@ -81,7 +81,6 @@ export default async function TalleresPage({ searchParams }: PageProps) {
                   municipality: t.municipality,
                   address: t.address,
                   services: t.services ?? [],
-                  isVerified: t.isVerified,
                   location: t.location,
                 }}
               />

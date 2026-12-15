@@ -4,6 +4,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { Header } from '@/components/layout/Header';
 import { getSessionFromCookies } from '@/lib/auth';
+import { Footer } from '@/components/layout/Footer';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -39,6 +40,7 @@ export default async function RootLayout({
       <body className="min-h-dvh bg-white text-gray-900 antialiased">
         <Header session={session} />
         {children}
+        <Footer />
       </body>
     </html>
   );

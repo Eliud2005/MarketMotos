@@ -24,6 +24,8 @@ export interface IUser {
   isActive: boolean;
   avatarUrl?: string | null;
   phoneVerified: boolean;
+  acceptedTerms: boolean;
+  acceptedTermsAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -92,6 +94,12 @@ const UserSchema = new Schema<IUser>(
     isActive: { type: Boolean, default: true },
     avatarUrl: { type: String, default: null },
     phoneVerified: { type: Boolean, default: false },
+    acceptedTerms: {
+      type: Boolean,
+      required: [true, 'Debes aceptar los Términos y Condiciones'],
+      default: false,
+    },
+    acceptedTermsAt: { type: Date, default: null },
   },
   {
     collection: 'users',
@@ -124,6 +132,11 @@ UserSchema.pre('validate', async function (this: HydratedDocument<IUser>) {
     if (this.managedMunicipalities && this.managedMunicipalities.length > 0) {
       throw new Error('Solo los admin pueden tener managedMunicipalities');
     }
+  }
+
+  // 3) acceptedTermsAt debe establecerse al aceptar
+  if (this.acceptedTerms && !this.acceptedTermsAt) {
+    this.acceptedTermsAt = new Date();
   }
 });
 

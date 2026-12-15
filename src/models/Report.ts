@@ -28,7 +28,7 @@ export type ReportPriority = 'low' | 'normal' | 'high' | 'urgent';
 
 export interface IReport {
   _id: Types.ObjectId;
-  motorcycleId: Types.ObjectId;
+  motorcycleId: Types.ObjectId | null;
   verificationRecordId: Types.ObjectId | null;
   reportedByUserId: Types.ObjectId;
   reportedUserId: Types.ObjectId | null;
@@ -53,7 +53,7 @@ const ReportSchema = new Schema<IReport>(
     motorcycleId: {
       type: Schema.Types.ObjectId,
       ref: 'Moto',
-      required: true,
+      default: null,
     },
     verificationRecordId: {
       type: Schema.Types.ObjectId,
@@ -108,7 +108,7 @@ const ReportSchema = new Schema<IReport>(
     evidencePhotos: {
       type: [String],
       default: [],
-      validate: [(v: string[]) => v.length <= 10, 'Máximo 10 fotos de evidencia'],
+      validate: [(v: string[]) => v.length <= 10, 'Máximo 10 fotos'],
     },
     status: {
       type: String,
@@ -161,20 +161,23 @@ ReportSchema.index(
   { unique: true, partialFilterExpression: { status: 'open' } }
 );
 
-// Validaciones cross-field — hook async sin next
+// Hook: al menos un sujeto reportado (usuario, taller, mecánico o moto)
 ReportSchema.pre('validate', async function (this: HydratedDocument<IReport>) {
-  // 1) Al menos un sujeto reportado
-  const subjects = [this.reportedUserId, this.workshopId, this.mechanicId].filter(
-    Boolean
-  );
+  const subjects = [
+    this.reportedUserId,
+    this.workshopId,
+    this.mechanicId,
+    this.motorcycleId,
+  ].filter(Boolean);
+
   if (subjects.length === 0) {
     throw new Error(
-      'El reporte debe señalar al menos a un usuario, taller o mecánico'
+      'El reporte debe señalar al menos a un usuario, taller, mecánico o moto'
     );
   }
 
-  // 2) resolvedAt coherente con status
   const isClosing = this.status !== 'open' && this.status !== 'in_review';
+
   if (isClosing && !this.resolvedAt) {
     this.resolvedAt = new Date();
   }
@@ -182,7 +185,6 @@ ReportSchema.pre('validate', async function (this: HydratedDocument<IReport>) {
     this.resolvedAt = null;
   }
 
-  // 3) Notas obligatorias al cerrar
   if (
     isClosing &&
     (!this.adminResolutionNotes || this.adminResolutionNotes.trim().length === 0)

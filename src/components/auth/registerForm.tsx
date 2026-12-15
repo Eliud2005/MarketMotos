@@ -1,6 +1,7 @@
 // src/components/auth/RegisterForm.tsx
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -25,6 +26,7 @@ export function RegisterForm() {
     confirmPassword: '',
     municipality: 'Ocotlán de Morelos',
   });
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -48,6 +50,10 @@ export function RegisterForm() {
       setError('El teléfono debe tener el formato +52XXXXXXXXXX (10 dígitos)');
       return;
     }
+    if (!acceptedTerms) {
+      setError('Debes aceptar los Términos y Condiciones y el Aviso de Privacidad');
+      return;
+    }
 
     setLoading(true);
     try {
@@ -61,6 +67,7 @@ export function RegisterForm() {
           phone: form.phone,
           password: form.password,
           municipality: form.municipality,
+          acceptedTerms: true,
         }),
       });
       const data = await res.json();
@@ -196,6 +203,38 @@ export function RegisterForm() {
         />
       </div>
 
+      {/* Checkbox de aceptación de Términos y Privacidad */}
+      <label className="flex items-start gap-2 text-xs text-gray-700 cursor-pointer pt-1">
+        <input
+          type="checkbox"
+          checked={acceptedTerms}
+          onChange={(e) => setAcceptedTerms(e.target.checked)}
+          required
+          className="mt-0.5 h-4 w-4 rounded border-gray-300 text-orange-600 focus:ring-orange-500 flex-shrink-0"
+        />
+        <span>
+          Acepto los{' '}
+          <Link
+            href="/terminos"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-orange-600 hover:underline font-medium"
+          >
+            Términos y Condiciones
+          </Link>{' '}
+          y el{' '}
+          <Link
+            href="/privacidad"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-orange-600 hover:underline font-medium"
+          >
+            Aviso de Privacidad
+          </Link>
+          .
+        </span>
+      </label>
+
       {error && (
         <p className="text-sm text-red-600" role="alert">
           {error}
@@ -204,7 +243,7 @@ export function RegisterForm() {
 
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || !acceptedTerms}
         className="w-full rounded-md bg-orange-600 px-4 py-2.5 text-white font-medium hover:bg-orange-700 disabled:opacity-50 transition-colors"
       >
         {loading ? 'Creando cuenta…' : 'Crear cuenta'}

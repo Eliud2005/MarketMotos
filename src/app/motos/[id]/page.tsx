@@ -6,7 +6,8 @@ import { getSessionFromCookies } from '@/lib/auth';
 import dbConnect from '@/lib/mongoose';
 import { Moto } from '@/models/Moto';
 import { User } from '@/models/User';
-import { formatPrice, formatMileage, buildWhatsAppLink } from '@/lib/format';
+import { formatPrice, formatMileage, buildWhatsAppLink, buildWhatsAppBuyLink } from '@/lib/format';
+import { MotoCard } from '@/components/motos/MotoCard';
 
 export default async function MotoDetailPage({
   params,
@@ -38,6 +39,62 @@ export default async function MotoDetailPage({
         phone: seller.phone,
       };
     }
+  }
+
+  // ============================================================
+  // MOTOS SIMILARES
+  // ============================================================
+  // Estrategia:
+  // 1) Primero, misma marca (más relevante)
+  // 2) Luego, mismo municipio
+  // 3) Luego, mismo rango de precio (±30%)
+  // Excluye la moto actual, motos vendidas/borrador, y verifica que
+  // no repita motos entre categorías.
+  const priceMin = Math.round(moto.price * 0.7);
+  const priceMax = Math.round(moto.price * 1.3);
+
+  const [sameBrand, sameMunicipality, samePriceRange] = await Promise.all([
+    Moto.find({
+      _id: { $ne: moto._id },
+      saleStatus: 'available',
+      brand: moto.brand,
+    })
+      .sort({ createdAt: -1 })
+      .limit(4)
+      .lean(),
+    Moto.find({
+      _id: { $ne: moto._id },
+      saleStatus: 'available',
+      municipality: moto.municipality,
+      brand: { $ne: moto.brand },
+    })
+      .sort({ createdAt: -1 })
+      .limit(4)
+      .lean(),
+    Moto.find({
+      _id: { $ne: moto._id },
+      saleStatus: 'available',
+      price: { $gte: priceMin, $lte: priceMax },
+      brand: { $ne: moto.brand },
+      municipality: { $ne: moto.municipality },
+    })
+      .sort({ createdAt: -1 })
+      .limit(4)
+      .lean(),
+  ]);
+
+  // Combinar, eliminar duplicados, máximo 8
+  const seen = new Set<string>();
+  const similarMotos: typeof sameBrand = [];
+  for (const list of [sameBrand, sameMunicipality, samePriceRange]) {
+    for (const m of list) {
+      const key = m._id.toString();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      similarMotos.push(m);
+      if (similarMotos.length >= 8) break;
+    }
+    if (similarMotos.length >= 8) break;
   }
 
   const title = `${moto.brand} ${moto.model} ${moto.year}`;
@@ -159,6 +216,36 @@ export default async function MotoDetailPage({
             </div>
           )}
 
+          {/* Bloque informativo: compra con verificación */}
+          {!isSold && (
+            <div className="rounded-lg bg-orange-50 border border-orange-200 p-4 text-sm text-gray-700 space-y-2">
+              <p className="font-semibold text-orange-800">
+                Compra con verificación en taller aliado
+              </p>
+              <ul className="list-disc list-inside space-y-1 text-xs">
+                <li>
+                  La revisión se realiza en un <strong>taller aliado</strong> (punto de encuentro seguro).
+                </li>
+                <li>
+                  El comprador paga la tarifa de revisión directamente al taller
+                  (aproximadamente <strong>$350 MXN</strong>).
+                </li>
+                <li>
+                  Si después de la revisión <strong>decides comprar la moto</strong>, la tarifa de
+                  revisión <strong>se descuenta del precio de compra</strong>.
+                </li>
+                <li>
+                  Si <strong>no compras</strong>, la tarifa de revisión <strong>no se reembolsa</strong>
+                  (la revisión ya se realizó).
+                </li>
+                <li>
+                  El pago de la moto se hace <strong>directamente al vendedor</strong> en el taller.
+                  MarketMotos no retiene dinero.
+                </li>
+              </ul>
+            </div>
+          )}
+
           {/* Contacto */}
           <div className="pt-4 border-t border-gray-200">
             {isSold ? (
@@ -176,6 +263,7 @@ export default async function MotoDetailPage({
                     {isOwner && <span className="text-xs text-orange-600 ml-2">· Eres tú</span>}
                   </p>
                 </div>
+
                 <a
                   href={buildWhatsAppLink(sellerContact.phone, title)}
                   target="_blank"
@@ -184,6 +272,21 @@ export default async function MotoDetailPage({
                 >
                   Contactar por WhatsApp
                 </a>
+
+                {!isOwner && (
+                  <a
+                    href={buildWhatsAppBuyLink(
+                      sellerContact.phone,
+                      title,
+                      moto.price
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 w-full rounded-lg bg-orange-600 px-4 py-3 text-white font-medium hover:bg-orange-700 transition-colors"
+                  >
+                    Comprar con verificación
+                  </a>
+                )}
               </div>
             ) : (
               <div className="rounded-lg border border-dashed border-orange-200 bg-orange-50 p-4 text-center">
@@ -210,6 +313,54 @@ export default async function MotoDetailPage({
           </div>
         </div>
       </div>
+
+      {/* ============================================================ */}
+      {/* MOTOS SIMILARES */}
+      {/* ============================================================ */}
+      {similarMotos.length > 0 && (
+        <section className="mt-12 pt-8 border-t border-gray-200">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">
+                Motos similares
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {similarMotos.length} moto{similarMotos.length === 1 ? '' : 's'} que
+                podrían interesarte
+              </p>
+            </div>
+            <Link
+              href="/"
+              className="text-sm text-orange-600 hover:text-orange-700 font-medium hover:underline"
+            >
+              Ver todas →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {similarMotos.map((m) => (
+              <MotoCard
+                key={m._id.toString()}
+                moto={{
+                  _id: m._id.toString(),
+                  brand: m.brand,
+                  model: m.model,
+                  year: m.year,
+                  price: m.price,
+                  mileage: m.mileage,
+                  engineCc: m.engineCc,
+                  municipality: m.municipality,
+                  images: m.images ?? [],
+                  verification: {
+                    isVerified: m.verification?.isVerified ?? false,
+                    badge: m.verification?.badge ?? null,
+                  },
+                }}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
